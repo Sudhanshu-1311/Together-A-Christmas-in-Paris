@@ -1,0 +1,316 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player account bound to a permanent Boyfriend or Girlfriend avatar role, character customization, last Paris position, and control preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Player's chosen in-game display name."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "format": "email",
+          "description": "Owner-only private email address from Google sign-in."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["BOYFRIEND", "GIRLFRIEND"],
+          "description": "Permanent avatar role assigned to this account."
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Linked private couple room ID, or empty string if not yet paired."
+        },
+        "customization": {
+          "type": "object",
+          "description": "Saved anime avatar colors and hairstyle."
+        },
+        "lastPosition": {
+          "type": "object",
+          "description": "Last saved 3D coordinates (x, y, z) and yaw in Paris."
+        },
+        "preferences": {
+          "type": "object",
+          "description": "Saved camera/control sensitivity and touch control visibility."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "role",
+        "roomId",
+        "customization",
+        "lastPosition",
+        "preferences",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoupleRoom": {
+      "title": "CoupleRoom",
+      "description": "Passcode-protected private two-player couple room linking one Boyfriend account and one Girlfriend account with shared Paris world state, house object states, and festive decorations.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique custom private room invite code (derived from room name or edited by couple) matching the document ID."
+        },
+        "roomName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "Custom couple title for the private Paris world."
+        },
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable UID of the partner who created the private room."
+        },
+        "boyfriendUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Bound Boyfriend account UID, or empty string until joined."
+        },
+        "girlfriendUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Bound Girlfriend account UID, or empty string until joined."
+        },
+        "boyfriendName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Display name of the Boyfriend partner."
+        },
+        "girlfriendName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Display name of the Girlfriend partner."
+        },
+        "passcode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Private couple passcode required for the second partner to join."
+        },
+        "joinAttemptCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Passcode submitted during partner join verification."
+        },
+        "houseStates": {
+          "type": "object",
+          "description": "Persistent interactive states for the 2-story private house and garden."
+        },
+        "decorations": {
+          "type": "object",
+          "description": "Persistent shared Christmas house & romantic decorations."
+        },
+        "worldState": {
+          "type": "object",
+          "description": "Persistent shared time of day, weather, plaza lights, and park snowman."
+        },
+        "coupleSync": {
+          "type": "object",
+          "description": "Authoritative synchronized two-player couple activity state (activity, sleepPose, anchorId, coordinates, baseYaw, monotonic seq, and mutual hold-hands release consent)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "roomId",
+        "roomName",
+        "creatorUid",
+        "boyfriendUid",
+        "girlfriendUid",
+        "boyfriendName",
+        "girlfriendName",
+        "passcode",
+        "joinAttemptCode",
+        "houseStates",
+        "decorations",
+        "worldState",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnerPresence": {
+      "title": "PartnerPresence",
+      "description": "Live real-time 3D movement, animation, expression, customization, and synced couple activity state for one member inside a private couple room.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["BOYFRIEND", "GIRLFRIEND"],
+          "description": "Bound avatar role of the broadcasting partner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Partner display name shown in-world."
+        },
+        "x": {
+          "type": "number",
+          "description": "World X coordinate (-90..90)."
+        },
+        "y": {
+          "type": "number",
+          "description": "World Y elevation (-2..15)."
+        },
+        "z": {
+          "type": "number",
+          "description": "World Z coordinate (-90..90)."
+        },
+        "yaw": {
+          "type": "number",
+          "description": "Facing yaw in radians (-10..10)."
+        },
+        "speed": {
+          "type": "number",
+          "description": "Horizontal movement speed (0..16)."
+        },
+        "animation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z_]+$",
+          "description": "Active character animation state."
+        },
+        "expression": {
+          "type": "string",
+          "enum": ["neutral", "happy", "shy", "shocked", "romantic", "dizzy"],
+          "description": "Active facial expression."
+        },
+        "activeCoupleActivity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z_]+$",
+          "description": "Current shared couple activity state."
+        },
+        "sleepPose": {
+          "type": "string",
+          "enum": [
+            "sleep_chest_cuddle",
+            "sleep_spooning",
+            "sleep_face_to_face",
+            "sleep_arm_pillow",
+            "sleep_cozy_hug"
+          ],
+          "description": "Selected couple sleep pose."
+        },
+        "holdingItem": {
+          "type": "string",
+          "enum": ["none", "cocoa", "coffee", "gift", "ring_box"],
+          "description": "Item currently held by the partner."
+        },
+        "customization": {
+          "type": "object",
+          "description": "Live anime avatar colors and hairstyle."
+        },
+        "holdHandsReleaseRequested": {
+          "type": "boolean",
+          "description": "True when this partner has clicked Let Go to mutually release hand-holding."
+        },
+        "heartbeatMs": {
+          "type": "number",
+          "description": "Client epoch timestamp in milliseconds for online freshness checks."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "role",
+        "displayName",
+        "x",
+        "y",
+        "z",
+        "yaw",
+        "speed",
+        "animation",
+        "expression",
+        "activeCoupleActivity",
+        "sleepPose",
+        "holdingItem",
+        "customization",
+        "holdHandsReleaseRequested",
+        "heartbeatMs",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only player account profile, role binding, avatar customization, saved coordinates, and preferences."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/CoupleRoom" },
+      "description": "Passcode-protected private two-player couple room storing persistent house states, shared decorations, and world environment."
+    },
+    "/rooms/{roomId}/presence/{userId}": {
+      "schema": { "$ref": "#/entities/PartnerPresence" },
+      "description": "Real-time 2-player movement, animation, expression, and couple-activity presence subcollection restricted strictly to members of the parent private couple room."
+    }
+  }
+}

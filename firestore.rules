@@ -1,0 +1,489 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 32 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidRole(role) {
+      return role is string && (role == 'BOYFRIEND' || role == 'GIRLFRIEND');
+    }
+
+    function userAccountRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isValidCustomization(c) {
+      return c is map
+        && c.keys().hasAll(['hairColor', 'coatColor', 'scarfColor', 'eyeColor', 'hairStyle'])
+        && c.keys().hasOnly(['hairColor', 'coatColor', 'scarfColor', 'eyeColor', 'hairStyle'])
+        && isValidHexColor(c.hairColor)
+        && isValidHexColor(c.coatColor)
+        && isValidHexColor(c.scarfColor)
+        && isValidHexColor(c.eyeColor)
+        && c.hairStyle is string
+        && c.hairStyle.size() <= 16
+        && c.hairStyle in ['classic', 'wavy', 'short'];
+    }
+
+    function isValidLastPosition(p) {
+      return p is map
+        && p.keys().hasAll(['x', 'y', 'z', 'yaw'])
+        && p.keys().hasOnly(['x', 'y', 'z', 'yaw'])
+        && p.x is number && p.x >= -90 && p.x <= 90
+        && p.y is number && p.y >= -2 && p.y <= 15
+        && p.z is number && p.z >= -90 && p.z <= 90
+        && p.yaw is number && p.yaw >= -10 && p.yaw <= 10;
+    }
+
+    function isValidPreferences(pref) {
+      return pref is map
+        && pref.keys().hasAll(['cameraSensitivity', 'controlSensitivity', 'showTouchControls'])
+        && pref.keys().hasOnly(['cameraSensitivity', 'controlSensitivity', 'showTouchControls'])
+        && pref.cameraSensitivity is number && pref.cameraSensitivity >= 0.5 && pref.cameraSensitivity <= 2.0
+        && pref.controlSensitivity is number && pref.controlSensitivity >= 0.5 && pref.controlSensitivity <= 2.0
+        && pref.showTouchControls is string
+        && pref.showTouchControls.size() <= 12
+        && pref.showTouchControls in ['auto', 'always', 'off'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'roomId',
+          'customization', 'lastPosition', 'preferences', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'roomId',
+          'customization', 'lastPosition', 'preferences', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && isValidRole(data.role)
+        && data.roomId is string && data.roomId.size() <= 32
+        && (data.roomId == '' || isValidRoomId(data.roomId))
+        && isValidCustomization(data.customization)
+        && isValidLastPosition(data.lastPosition)
+        && isValidPreferences(data.preferences)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHouseStates(h) {
+      return h is map
+        && h.keys().hasAll([
+          'frontDoorOpen', 'bathroomDoorOpen', 'balconyDoorOpen', 'curtainsOpen',
+          'windowsOpen', 'livingLightsOn', 'bedroomLightsOn', 'tvOn',
+          'fireplaceOn', 'fridgeOpen', 'stoveCooking', 'showerOn',
+          'wardrobeOpen', 'houseTreeLightsOn', 'gardenWaterLevel', 'gardenSnowmanStage'
+        ])
+        && h.keys().hasOnly([
+          'frontDoorOpen', 'bathroomDoorOpen', 'balconyDoorOpen', 'curtainsOpen',
+          'windowsOpen', 'livingLightsOn', 'bedroomLightsOn', 'tvOn',
+          'fireplaceOn', 'fridgeOpen', 'stoveCooking', 'showerOn',
+          'wardrobeOpen', 'houseTreeLightsOn', 'gardenWaterLevel', 'gardenSnowmanStage'
+        ])
+        && h.frontDoorOpen is bool
+        && h.bathroomDoorOpen is bool
+        && h.balconyDoorOpen is bool
+        && h.curtainsOpen is bool
+        && h.windowsOpen is bool
+        && h.livingLightsOn is bool
+        && h.bedroomLightsOn is bool
+        && h.tvOn is bool
+        && h.fireplaceOn is bool
+        && h.fridgeOpen is bool
+        && h.stoveCooking is bool
+        && h.showerOn is bool
+        && h.wardrobeOpen is bool
+        && h.houseTreeLightsOn is bool
+        && h.gardenWaterLevel is int && h.gardenWaterLevel >= 0 && h.gardenWaterLevel <= 3
+        && h.gardenSnowmanStage is int && h.gardenSnowmanStage >= 0 && h.gardenSnowmanStage <= 3;
+    }
+
+    function isValidDecorations(d) {
+      return d is map
+        && d.keys().hasAll([
+          'fireplaceStockings', 'roseBouquet', 'candlelightTable',
+          'balconyGarland', 'giftStack', 'starProjector'
+        ])
+        && d.keys().hasOnly([
+          'fireplaceStockings', 'roseBouquet', 'candlelightTable',
+          'balconyGarland', 'giftStack', 'starProjector'
+        ])
+        && d.fireplaceStockings is bool
+        && d.roseBouquet is bool
+        && d.candlelightTable is bool
+        && d.balconyGarland is bool
+        && d.giftStack is bool
+        && d.starProjector is bool;
+    }
+
+    function isValidWorldState(w) {
+      return w is map
+        && w.keys().hasAll(['timeOfDay', 'weather', 'treeLightsOn', 'lampsOn', 'parkSnowmanStage'])
+        && w.keys().hasOnly(['timeOfDay', 'weather', 'treeLightsOn', 'lampsOn', 'parkSnowmanStage'])
+        && w.timeOfDay is string && w.timeOfDay.size() <= 16 && w.timeOfDay in ['morning', 'afternoon', 'sunset', 'night']
+        && w.weather is string && w.weather.size() <= 20 && w.weather in ['clear', 'snowfall', 'heavy_snowfall', 'rain']
+        && w.treeLightsOn is bool
+        && w.lampsOn is bool
+        && w.parkSnowmanStage is int && w.parkSnowmanStage >= 0 && w.parkSnowmanStage <= 3;
+    }
+
+    function isValidCoupleSync(s) {
+      return s is map
+        && s.keys().hasAll([
+          'activity', 'sleepPose', 'anchorId', 'centerX', 'centerY', 'centerZ',
+          'baseYaw', 'startedByUid', 'seq', 'bfReleaseHands', 'gfReleaseHands'
+        ])
+        && s.keys().hasOnly([
+          'activity', 'sleepPose', 'anchorId', 'centerX', 'centerY', 'centerZ',
+          'baseYaw', 'startedByUid', 'seq', 'bfReleaseHands', 'gfReleaseHands'
+        ])
+        && s.activity is string && s.activity.size() >= 1 && s.activity.size() <= 32
+        && s.activity.matches('^[a-z_]+$')
+        && s.sleepPose is string && s.sleepPose.size() <= 24
+        && s.sleepPose in ['sleep_chest_cuddle', 'sleep_spooning', 'sleep_face_to_face', 'sleep_arm_pillow', 'sleep_cozy_hug']
+        && s.anchorId is string && s.anchorId.size() <= 48
+        && (s.anchorId == '' || s.anchorId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && s.centerX is number && s.centerX >= -90 && s.centerX <= 90
+        && s.centerY is number && s.centerY >= -2 && s.centerY <= 15
+        && s.centerZ is number && s.centerZ >= -90 && s.centerZ <= 90
+        && s.baseYaw is number && s.baseYaw >= -10 && s.baseYaw <= 10
+        && s.startedByUid is string && s.startedByUid.size() <= 128
+        && (s.startedByUid == '' || isValidId(s.startedByUid))
+        && s.seq is int && s.seq >= 0 && s.seq <= 1000000000
+        && s.bfReleaseHands is bool
+        && s.gfReleaseHands is bool;
+    }
+
+    function isRoomMember(data) {
+      return isVerifiedUser()
+        && ((data.boyfriendUid != '' && data.boyfriendUid == request.auth.uid)
+          || (data.girlfriendUid != '' && data.girlfriendUid == request.auth.uid));
+    }
+
+    function isParentRoomMember(roomId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/rooms/$(roomId))
+        && isRoomMember(get(/databases/$(database)/documents/rooms/$(roomId)).data);
+    }
+
+    function isValidCoupleRoom(data, roomId) {
+      return data.keys().hasAll([
+          'roomId', 'roomName', 'creatorUid', 'boyfriendUid', 'girlfriendUid',
+          'boyfriendName', 'girlfriendName', 'passcode', 'joinAttemptCode',
+          'houseStates', 'decorations', 'worldState', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId', 'roomName', 'creatorUid', 'boyfriendUid', 'girlfriendUid',
+          'boyfriendName', 'girlfriendName', 'passcode', 'joinAttemptCode',
+          'houseStates', 'decorations', 'worldState', 'coupleSync', 'createdAt', 'updatedAt'
+        ])
+        && isValidRoomId(data.roomId)
+        && data.roomId == roomId
+        && data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 48
+        && isValidId(data.creatorUid)
+        && data.boyfriendUid is string && data.boyfriendUid.size() <= 128
+        && (data.boyfriendUid == '' || isValidId(data.boyfriendUid))
+        && data.girlfriendUid is string && data.girlfriendUid.size() <= 128
+        && (data.girlfriendUid == '' || isValidId(data.girlfriendUid))
+        && (data.boyfriendUid == '' || data.girlfriendUid == '' || data.boyfriendUid != data.girlfriendUid)
+        && data.boyfriendName is string && data.boyfriendName.size() <= 40
+        && data.girlfriendName is string && data.girlfriendName.size() <= 40
+        && data.passcode is string && data.passcode.size() >= 4 && data.passcode.size() <= 24
+        && data.passcode.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.joinAttemptCode is string && data.joinAttemptCode.size() <= 24
+        && (data.joinAttemptCode == '' || data.joinAttemptCode.matches('^[a-zA-Z0-9_\\-]+$'))
+        && isValidHouseStates(data.houseStates)
+        && isValidDecorations(data.decorations)
+        && isValidWorldState(data.worldState)
+        && (!('coupleSync' in data) || isValidCoupleSync(data.coupleSync))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerPresence(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'role', 'displayName', 'x', 'y', 'z', 'yaw', 'speed',
+          'animation', 'expression', 'activeCoupleActivity', 'sleepPose',
+          'holdingItem', 'customization', 'holdHandsReleaseRequested',
+          'heartbeatMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'role', 'displayName', 'x', 'y', 'z', 'yaw', 'speed',
+          'animation', 'expression', 'activeCoupleActivity', 'sleepPose',
+          'holdingItem', 'customization', 'holdHandsReleaseRequested',
+          'heartbeatMs', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidRole(data.role)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.x is number && data.x >= -90 && data.x <= 90
+        && data.y is number && data.y >= -2 && data.y <= 15
+        && data.z is number && data.z >= -90 && data.z <= 90
+        && data.yaw is number && data.yaw >= -10 && data.yaw <= 10
+        && data.speed is number && data.speed >= 0 && data.speed <= 16
+        && data.animation is string && data.animation.size() >= 1 && data.animation.size() <= 32
+        && data.animation.matches('^[a-z_]+$')
+        && data.expression is string && data.expression.size() <= 16
+        && data.expression in ['neutral', 'happy', 'shy', 'shocked', 'romantic', 'dizzy']
+        && data.activeCoupleActivity is string && data.activeCoupleActivity.size() >= 1 && data.activeCoupleActivity.size() <= 32
+        && data.activeCoupleActivity.matches('^[a-z_]+$')
+        && data.sleepPose is string && data.sleepPose.size() <= 24
+        && data.sleepPose in ['sleep_chest_cuddle', 'sleep_spooning', 'sleep_face_to_face', 'sleep_arm_pillow', 'sleep_cozy_hug']
+        && data.holdingItem is string && data.holdingItem.size() <= 16
+        && data.holdingItem in ['none', 'cocoa', 'coffee', 'gift', 'ring_box']
+        && isValidCustomization(data.customization)
+        && data.holdHandsReleaseRequested is bool
+        && data.heartbeatMs is number && data.heartbeatMs >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection 1: /users/{userId} (Owner-Only PII & Account Profile)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().roomId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update display name, customization, saved position, or control preferences
+          (
+            incoming().role == existing().role
+            && incoming().roomId == existing().roomId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'customization', 'lastPosition', 'preferences', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Atomically bind or unbind private couple room (verifies room exists after batch)
+          (
+            incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['roomId', 'updatedAt'])
+            && (
+              incoming().roomId == ''
+              || existsAfter(/databases/$(database)/documents/rooms/$(incoming().roomId))
+            )
+          )
+          ||
+          // Action 3: Change avatar role ONLY while not yet bound to any private couple room
+          (
+            existing().roomId == ''
+            && incoming().roomId == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'customization', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Collection 2: /rooms/{roomId} (Protected Private 2-Player Couple Room)
+    // =========================================================================
+    match /rooms/{roomId} {
+      // Strictly members only — guard resource != null so deleted/missing room never NPEs
+      allow get: if isValidRoomId(roomId) && resource != null && isRoomMember(existing());
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidRoomId(roomId)
+        && isValidCoupleRoom(incoming(), roomId)
+        && incoming().creatorUid == request.auth.uid
+        && incoming().joinAttemptCode == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().boyfriendUid == request.auth.uid
+            && incoming().girlfriendUid == ''
+            && incoming().girlfriendName == ''
+            && userAccountRole() == 'BOYFRIEND'
+          )
+          ||
+          (
+            incoming().girlfriendUid == request.auth.uid
+            && incoming().boyfriendUid == ''
+            && incoming().boyfriendName == ''
+            && userAccountRole() == 'GIRLFRIEND'
+          )
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidRoomId(roomId)
+        && isValidCoupleRoom(incoming(), roomId)
+        && incoming().roomId == existing().roomId
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().passcode == existing().passcode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Second partner joins empty Boyfriend slot with matching passcode & BOYFRIEND account role
+          (
+            !isRoomMember(existing())
+            && existing().boyfriendUid == ''
+            && existing().girlfriendUid != request.auth.uid
+            && incoming().boyfriendUid == request.auth.uid
+            && incoming().joinAttemptCode == existing().passcode
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'boyfriendUid', 'boyfriendName', 'joinAttemptCode', 'updatedAt'
+            ])
+            && userAccountRole() == 'BOYFRIEND'
+          )
+          ||
+          // Action 2: Second partner joins empty Girlfriend slot with matching passcode & GIRLFRIEND account role
+          (
+            !isRoomMember(existing())
+            && existing().girlfriendUid == ''
+            && existing().boyfriendUid != request.auth.uid
+            && incoming().girlfriendUid == request.auth.uid
+            && incoming().joinAttemptCode == existing().passcode
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'girlfriendUid', 'girlfriendName', 'joinAttemptCode', 'updatedAt'
+            ])
+            && userAccountRole() == 'GIRLFRIEND'
+          )
+          ||
+          // Action 3: Room member persists or resets shared house states, decorations, world state, coupleSync, or room title
+          (
+            isRoomMember(existing())
+            && incoming().boyfriendUid == existing().boyfriendUid
+            && incoming().girlfriendUid == existing().girlfriendUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'roomName', 'boyfriendName', 'girlfriendName',
+              'houseStates', 'decorations', 'worldState', 'coupleSync', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 4: Room member leaves their own slot cleanly
+          (
+            isRoomMember(existing())
+            && (
+              (
+                existing().boyfriendUid == request.auth.uid
+                && incoming().boyfriendUid == ''
+                && incoming().boyfriendName == ''
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'boyfriendUid', 'boyfriendName', 'updatedAt'
+                ])
+              )
+              ||
+              (
+                existing().girlfriendUid == request.auth.uid
+                && incoming().girlfriendUid == ''
+                && incoming().girlfriendName == ''
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'girlfriendUid', 'girlfriendName', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidRoomId(roomId)
+        && existing().creatorUid == request.auth.uid
+        && (
+          (existing().boyfriendUid == '' && existing().girlfriendUid == '')
+          || (existing().boyfriendUid == request.auth.uid && existing().girlfriendUid == '')
+          || (existing().girlfriendUid == request.auth.uid && existing().boyfriendUid == '')
+        );
+
+      // =========================================================================
+      // Subcollection 2a: /rooms/{roomId}/presence/{userId}
+      // Master Gate: Strictly members of parent /rooms/{roomId} only!
+      // Clients subscribe directly to their partner's doc by UID (zero list queries).
+      // =========================================================================
+      match /presence/{userId} {
+        allow get: if isValidRoomId(roomId) && isValidId(userId) && isParentRoomMember(roomId);
+        allow list: if false;
+
+        allow create: if isVerifiedUser()
+          && isValidRoomId(roomId)
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && isValidPartnerPresence(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && isParentRoomMember(roomId)
+          && incoming().role == userAccountRole();
+
+        allow update: if isVerifiedUser()
+          && isValidRoomId(roomId)
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && isValidPartnerPresence(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().role == existing().role
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'x', 'y', 'z', 'yaw', 'speed',
+            'animation', 'expression', 'activeCoupleActivity', 'sleepPose',
+            'holdingItem', 'customization', 'holdHandsReleaseRequested',
+            'heartbeatMs', 'updatedAt'
+          ])
+          && isParentRoomMember(roomId);
+
+        allow delete: if isVerifiedUser()
+          && isValidRoomId(roomId)
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && isParentRoomMember(roomId);
+      }
+    }
+  }
+}

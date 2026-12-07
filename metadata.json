@@ -1,0 +1,6 @@
+{
+  "name": "Together – A Christmas in Paris",
+  "description": "A private two-player anime-style 3D romantic Christmas life simulation game set in Paris.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
